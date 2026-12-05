@@ -1,0 +1,82 @@
+ByPhysicalAgentiveness : PhysicalAgentive
+ByPhysicalAgentiveness : PhysicalNonAgentive
+Entity : ByReality
+Entity : ByRelationality
+ByRelationality : Particular
+ByRelationality : Predicate
+Entity : ByTemporality
+ByTemporality : Continuant(time independent)
+ByTemporality : Occurant (time dependent)
+Predicate : Action
+Predicate : Relation (time indepentent)
+Continuant(time independent) : Relation (time indepentent)
+Occurant (time dependent) : Action
+Relation (time indepentent) : ByRelationEffect
+ByRelationEffect : SelectPart
+ByRelationEffect : InfluenceOn
+Relation (time indepentent) : BySelfOrNotTarget
+BySelfOrNotTarget : OnSelf
+BySelfOrNotTarget : OnOther
+SelectPart : Part
+OnSelf : Part
+OnOther : ..(somewhere below) Shadow
+InfluenceOn : ..(somewhere below) Shadow
+SelectPart : .. Hole
+OnOther : .. Hole
+ByRelationEffect : EmergentQuality
+Part : ...Edge(+Physcal)
+LogicalFormula : ImplicationFormula
+Informational : Fact+Single
+Fact+Single : ImplicationFact
+Informational : InfformationalSystem+ System
+InfformationalSystem+ System : Language
+Entity : ByTopic?
+ByRegionType : WhereFeatureRegion
+Particular : Process (like wave)
+Occurant (time dependent) : Process (like wave)
+Entity : BySelectionType
+BySelectionType : ByRegionType
+Informational : InformationType
+InformationType : Formula
+Formula : LogicalFormula
+BySelectionType : BySelectionContinuity
+WhereFeatureRegion : ProximityAndFeatureSelection
+BySelectionContinuity : ContinuousSelection
+BySelectionContinuity : DiscontinuousSelection
+ByRegionType : GivenRegion
+WhereFeatureRegion : EverywhereFeatureSelection
+BySelectionType : ByFillness
+ByFillness : FilledRegion
+ByFillness : BoundaryOfRegion
+ByDiscontinuityScale : MolekularDiscontinuity
+ByDiscontinuityScale : MacroObjectDiscontinyity
+ByReality : Real
+ByPresenceType : ReallyPresent
+ByPresenceType : Inscription
+Real : ByShape
+Real : ByPresenceType
+ByReality : Informational
+Entity : ByHavingParts
+ByHavingParts : Atomic
+ByHavingParts : HasParts
+Entity : ByMereologyRole
+ByMereologyRole : Whole
+Atomic : PhysicalNotDivisible
+Atomic : FormalNotDivisible
+FormalNotDivisible : Symbol
+FormalNotDivisible : Point
+PhysicalNotDivisible : ElementarParticle
+Entity : ByDependence
+ByDependence : SelfStandingg
+ByDependence : Inherent
+ByAgentiveCapabilities : ByPhysicalAgentiveness
+DiscontinuousSelection : ByDiscontinuityScale
+ByAgentiveCapabilities : ByInformationalAgentiveness
+ByInformationalAgentiveness : InformationalAgentive
+ByInformationalAgentiveness : InformationalNonAgentive
+Entity : ByAgentiveness
+ByAgentiveness : ByAgentiveCapabilities
+ByAgentiveness : ByTriggerOfAgentiveness
+ByTriggerOfAgentiveness : AgentiveAfterExternalTrigger
+Finitness : Discreteness
+Finitness : Compactness
