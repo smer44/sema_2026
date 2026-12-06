@@ -5,15 +5,17 @@ from sema.entity import Entity
 from sema.ontology import Ontology
 
 
-def children_fn(pair: tuple[object, object]) -> Iterator[tuple[object, object]]:
-    """Yield common, constrained field values from a shallow-validated pair."""
+def common_field_values(pair: tuple[object, object]) -> Iterator[tuple[object, object]]:
+    """Yield shared, non-None field value pairs in blueprint field order."""
     blueprint, instance = pair
     if not isinstance(blueprint, Entity) or not isinstance(instance, Entity):
         return
 
     for name, value in blueprint.fields.items():
         if value is not None and name in instance.fields:
-            yield value, instance.fields[name]
+            instance_value = instance.fields[name]
+            if instance_value is not None:
+                yield value, instance_value
 
 
 class Validator:
@@ -72,7 +74,7 @@ class Validator:
 
         def validated_children(pair: tuple[object, object]) -> Iterator[tuple[object, object]]:
             if shallow_results[pair_id(pair)]:
-                for child in children_fn(pair):
+                for child in common_field_values(pair):
                     yield resolve_pair(child)
 
         def aggregate(pair: tuple[object, object], results: list[bool | None]) -> bool:

@@ -6,16 +6,17 @@ o = Ontology()
 root = o.clzd("Root")
 
 action = o.clzd("Action",root, subject = ":Agentive", object=":Thing",action =True)
-thing = o.clz("Thing",root, composition = ":byComposition", action = False)
+thing = o.clz("Thing",root, action = False)
 
-byAgentiveness = o.clzd("byAgentiveness",thing,thingType="ByAgentiveness")
-byComposition = o.clzd("byComposition",thing,thingType="ByComposition")
-
-agentive = o.clz("Agentive",byAgentiveness, agentive = True)
-passive = o.clz("Passive",byAgentiveness,agentive = False) # is non agentive
+material = o.clz("Material",thing , thingType="Material")
+discrete_object = o.clz("Diskrete",thing ,composition = ":Material" , thingType="Diskrete")
 
 
-wooden = o.clz("Wooden",byComposition, material = "Wooden")
+agentive = o.clz("Agentive",discrete_object, agentive = True)
+passive = o.clz("Passive",discrete_object,agentive = False) # is non agentive
+
+
+wooden = o.clz("Wooden",material, material = "Wooden")
 
 robot = o.clz("Robot",agentive)
 furniture = o.clz("Furniture",passive)
@@ -33,15 +34,15 @@ table_object = o.inst("Table1",table, composition = wooden)
 
 robot_push_action = o.inst("RobotPush",push,subject = robot_subject,object=table_object)
 
-
+o.resolve_references_all()
 o.recalc_all_children()
 
 va = Validator()
 
 pa = ParentApplier()
 
-pa.apply_deep(action)
+pa.apply_deep(o,action)
 
-pa.apply_deep(robot_push_action)
+pa.apply_deep(o,robot_push_action)
 
 print(va.instance_deep(o,action,robot_push_action))

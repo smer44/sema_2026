@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 #@dataclass automatically generates common methods for a class whose main purpose is storing data.
-@dataclass(frozen=True, slots=True, eq=False)
+@dataclass(slots=True, eq=False)
 class Entity:
     name: str
     parents: tuple[Entity | str, ...] = ()

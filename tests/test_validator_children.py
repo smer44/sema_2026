@@ -1,149 +1,140 @@
 import unittest
 
 from sema import Entity
-from sema.validator import Validator, children_fn
-from sema_examples import naive_ontology_for_examples as examples
+from sema.validator import Validator, common_field_values
 
 
-class ValidatorChildrenTests(unittest.TestCase):
-    def setUp(self):
-        self.validator = Validator()
-
-    def children_of(self, blueprint, instance):
-        self.assertTrue(self.validator.validate_shallow(blueprint, instance))
-        return list(children_fn((blueprint, instance)))
-
-    def test_pairs_shared_fields_in_blueprint_order(self):
-        blueprint = examples.o["Action"]
-        instance = Entity(
-            "TimedPush",
-            (examples.push,),
-            fields={
-                "action": False,
-                "object": examples.table_object,
-                "subject": examples.robot_subject,
-                "duration": 1,
-            },
-            is_instance=True,
-        )
-
-        pairs = self.children_of(blueprint, instance)
-
-        self.assertEqual(
-            pairs,
-            [
-                ("Agentive", examples.robot_subject),
-                ("Thing", examples.table_object),
-                (True, False),
-            ],
-        )
-        self.assertIs(pairs[0][1], examples.robot_subject)
-        self.assertIs(pairs[1][1], examples.table_object)
-
-    def test_skips_optional_fields_and_keeps_falsy_values(self):
+class CommonFieldValuesTests(unittest.TestCase):
+    def test_common_field_values_follow_blueprint_field_order(self):
         blueprint = Entity(
-            "MeasuredThing",
-            (examples.thing,),
-            fields={
-                "annotation": None,
-                "weight": None,
-                "color": None,
-                "count": 0,
-                "action": False,
-                "label": "",
-            },
+            "BlueprintWithOrderedFields", fields={"width": 1, "height": 2}
         )
         instance = Entity(
-            "MeasuredTable",
-            (examples.table,),
-            fields={
-                "annotation": examples.table_object,
-                "weight": None,
-                "count": 0,
-                "action": False,
-                "label": "",
-            },
+            "InstanceWithReversedFields",
+            fields={"height": 20, "width": 10},
             is_instance=True,
         )
 
         self.assertEqual(
-            self.children_of(blueprint, instance), [(0, 0), (False, False), ("", "")]
+            list(common_field_values((blueprint, instance))), [(1, 10), (2, 20)]
         )
 
-    def test_yields_nested_pair_for_its_own_validation(self):
+    def test_common_field_values_skip_none_on_either_side(self):
         blueprint = Entity(
-            "AgentiveAction", (examples.action,), fields={"subject": examples.agentive}
-        )
-        instance = examples.robot_push_action
-
-        [(blueprint_child, instance_child)] = self.children_of(blueprint, instance)
-
-        self.assertIs(blueprint_child, examples.agentive)
-        self.assertIs(instance_child, examples.robot_subject)
-        self.assertFalse(self.validator.validate_shallow(blueprint_child, instance_child))
-
-    def test_preserves_reference_strings_on_either_side(self):
-        blueprint = Entity(
-            "ReferenceAction",
-            (examples.action,),
-            fields={"subject": ":Robot", "object": examples.table_object},
+            "BlueprintWithUnsetFields",
+            fields={"annotation": None, "weight": 5, "color": None, "count": 2},
         )
         instance = Entity(
-            "ReferencePush",
-            (examples.push,),
-            fields={"subject": examples.robot_subject, "object": ":Table"},
+            "InstanceWithUnsetFields",
+            fields={"annotation": "fragile", "weight": None, "color": None, "count": 3},
+            is_instance=True,
+        )
+
+        self.assertEqual(list(common_field_values((blueprint, instance))), [(2, 3)])
+
+    def test_common_field_values_keep_zero_false_and_empty_strings(self):
+        blueprint = Entity(
+            "BlueprintWithFalsyValues", fields={"count": 0, "action": True, "label": ""}
+        )
+        instance = Entity(
+            "InstanceWithFalsyValues",
+            fields={"count": 1, "action": False, "label": ""},
             is_instance=True,
         )
 
         self.assertEqual(
-            self.children_of(blueprint, instance),
-            [(":Robot", examples.robot_subject), (examples.table_object, ":Table")],
+            list(common_field_values((blueprint, instance))),
+            [(0, 1), (True, False), ("", "")],
         )
 
-    def test_empty_and_disjoint_fields_have_no_children(self):
-        optional = Entity(
-            "OptionalAction", (examples.action,), fields={"annotation": None}
+    def test_common_field_values_yield_child_that_fails_shallow_validation(self):
+        validator = Validator()
+        subject_blueprint = Entity("SubjectRequiringAgentive", fields={"agentive": True})
+        subject_instance = Entity("SubjectMissingAgentive", is_instance=True)
+        blueprint = Entity(
+            "ActionRequiringAgentiveSubject", fields={"subject": subject_blueprint}
+        )
+        instance = Entity(
+            "ActionWithIncompleteSubject",
+            fields={"subject": subject_instance},
+            is_instance=True,
+        )
+
+        self.assertTrue(validator.validate_shallow(blueprint, instance))
+        [(blueprint_child, instance_child)] = common_field_values((blueprint, instance))
+
+        self.assertIs(blueprint_child, subject_blueprint)
+        self.assertIs(instance_child, subject_instance)
+        self.assertFalse(validator.validate_shallow(blueprint_child, instance_child))
+
+    def test_common_field_values_preserve_reference_strings_on_either_side(self):
+        table = Entity("Table")
+        robot = Entity("Robot", is_instance=True)
+        blueprint = Entity(
+            "BlueprintWithSubjectReference",
+            fields={"subject": ":Robot", "object": table},
+        )
+        instance = Entity(
+            "InstanceWithObjectReference",
+            fields={"subject": robot, "object": ":Table"},
+            is_instance=True,
+        )
+
+        self.assertEqual(
+            list(common_field_values((blueprint, instance))),
+            [(":Robot", robot), (table, ":Table")],
+        )
+
+    def test_common_field_values_are_empty_without_shared_field_names(self):
+        blueprint_with_width = Entity("BlueprintWithWidth", fields={"width": 1})
+        instance_with_height = Entity(
+            "InstanceWithHeight", fields={"height": 2}, is_instance=True
         )
         for blueprint, instance in (
-            (examples.root, examples.robot_push_action),
-            (optional, examples.robot_push_action),
-            (optional, examples.root),
+            (Entity("EmptyBlueprint"), instance_with_height),
+            (blueprint_with_width, Entity("EmptyInstance", is_instance=True)),
+            (blueprint_with_width, instance_with_height),
         ):
-            with self.subTest(blueprint=blueprint, instance=instance):
-                self.assertEqual(self.children_of(blueprint, instance), [])
+            with self.subTest(blueprint=blueprint.name, instance=instance.name):
+                self.assertEqual(list(common_field_values((blueprint, instance))), [])
 
-    def test_validated_leaves_have_no_children(self):
+    def test_common_field_values_are_empty_when_either_value_is_not_an_entity(self):
+        blueprint_entity = Entity("BlueprintWithCount", fields={"count": 1})
+        instance_entity = Entity(
+            "InstanceWithCount", fields={"count": 2}, is_instance=True
+        )
         for blueprint, instance in (
             (4, 4.0),
             ("Robot", "Robot"),
             ({"subject": "Robot"}, {"subject": "Robot"}),
             (None, None),
             (None, 0),
-            (None, examples.robot_push_action),
+            (None, instance_entity),
+            (blueprint_entity, None),
         ):
             with self.subTest(blueprint=blueprint, instance=instance):
-                self.assertEqual(self.children_of(blueprint, instance), [])
+                self.assertEqual(list(common_field_values((blueprint, instance))), [])
 
-    def test_emits_repeated_and_self_referential_children(self):
+    def test_common_field_values_keep_repeated_and_self_referential_pairs(self):
+        repeated_blueprint = Entity("RepeatedBlueprintChild")
+        repeated_instance = Entity("RepeatedInstanceChild", is_instance=True)
         blueprint = Entity(
-            "RepeatingAction",
-            (examples.action,),
-            fields={"first": examples.agentive, "second": examples.agentive},
+            "BlueprintWithRepeatedAndRecursiveFields",
+            fields={"first": repeated_blueprint, "second": repeated_blueprint},
         )
         instance = Entity(
-            "RepeatingPush",
-            (examples.push,),
-            fields={"first": examples.robot_subject, "second": examples.robot_subject},
+            "InstanceWithRepeatedAndRecursiveFields",
+            fields={"first": repeated_instance, "second": repeated_instance},
             is_instance=True,
         )
         blueprint.fields["next"] = blueprint
         instance.fields["next"] = instance
 
-        first, second, next_pair = self.children_of(blueprint, instance)
+        first, second, next_pair = common_field_values((blueprint, instance))
 
         for blueprint_child, instance_child in (first, second):
-            self.assertIs(blueprint_child, examples.agentive)
-            self.assertIs(instance_child, examples.robot_subject)
+            self.assertIs(blueprint_child, repeated_blueprint)
+            self.assertIs(instance_child, repeated_instance)
         self.assertIs(next_pair[0], blueprint)
         self.assertIs(next_pair[1], instance)
 

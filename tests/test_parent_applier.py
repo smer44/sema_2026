@@ -18,14 +18,16 @@ class ParentApplierTests(unittest.TestCase):
         robot = ontology.clz("Robot", agentive, model="R1")
         instance = ontology.inst("Robot", robot, serial="001")
 
-        self.applier.apply_deep(instance)
+        self.applier.apply_deep(ontology, instance)
 
         self.assertEqual(
-            instance.fields, {"serial": "001", "model": "R1", "agentive": True}
+            {"serial": "001", "model": "R1", "agentive": True},
+            instance.fields,
         )
+        self.assertEqual({"model": "R1", "agentive": True}, robot.fields)
         self.assertTrue(instance.are_parents_applied)
-        self.assertEqual(robot.fields, {"model": "R1"})
-        self.assertFalse(robot.are_parents_applied)
+        self.assertTrue(robot.are_parents_applied)
+        self.assertTrue(agentive.are_parents_applied)
 
     def test_explicit_fields_and_direct_parent_values_take_precedence(self):
         blueprint_subject = Entity("Robot")
@@ -37,12 +39,18 @@ class ParentApplierTests(unittest.TestCase):
         push = ontology.clz("Push", action, duration=2)
         instance = ontology.inst("RobotPush", push, subject=subject, enabled=False)
 
-        self.applier.apply_deep(instance)
+        self.applier.apply_deep(ontology, instance)
 
         self.assertEqual(
-            instance.fields, {"subject": subject, "enabled": False, "duration": 2}
+            {"subject": subject, "enabled": False, "duration": 2},
+            instance.fields,
         )
-        self.assertIs(instance.fields["subject"], subject)
+        self.assertIs(subject, instance.fields["subject"])
+        self.assertEqual(
+            {"subject": blueprint_subject, "enabled": True, "duration": 2},
+            push.fields,
+        )
+        self.assertIs(blueprint_subject, push.fields["subject"])
 
     def test_applies_resolved_parents_independently_of_disjoint_validation(self):
         ontology = Ontology()
@@ -63,48 +71,53 @@ class ParentApplierTests(unittest.TestCase):
         self.assertTrue(disjoint_check.dfs(alice))
         self.assertFalse(disjoint_check.dfs(wrong))
 
-        self.applier.apply_deep(alice)
-        self.applier.apply_deep(wrong)
+        self.applier.apply_deep(ontology, alice)
+        self.applier.apply_deep(ontology, wrong)
 
         self.assertEqual(
-            alice.fields, {"concrete": True, "employed": True, "enrolled": True}
+            {"concrete": True, "employed": True, "enrolled": True},
+            alice.fields,
         )
         self.assertEqual(
-            wrong.fields, {"concrete": True, "employed": True, "residential": True}
+            {"concrete": True, "employed": True, "residential": True},
+            wrong.fields,
         )
 
     def test_unresolved_parents_leave_fields_and_applied_flag_untouched(self):
-        resolved = Entity("Resolved", fields={"inherited": True})
         indirect = Entity("Indirect", ("Unresolved",), fields={"indirect": True})
         for unresolved in ("Unresolved", indirect):
             with self.subTest(parent=unresolved):
+                ontology = Ontology()
+                resolved = ontology.clz("Resolved", inherited=True)
                 instance = Entity("Child", (unresolved, resolved), fields={"own": True})
 
                 with self.assertRaises(AttributeError):
-                    self.applier.apply_deep(instance)
+                    self.applier.apply_deep(ontology, instance)
 
-                self.assertEqual(instance.fields, {"own": True})
+                self.assertEqual({"own": True}, instance.fields)
                 self.assertFalse(instance.are_parents_applied)
 
     def test_parent_cycle_terminates_and_applies_reachable_fields(self):
-        first = Entity("First", fields={"own": True})
-        second = Entity("Second", (first,), fields={"inherited": True})
-        object.__setattr__(first, "parents", (second,))
+        ontology = Ontology()
+        first = ontology.clz("First", own=True)
+        second = ontology.clz("Second", first, inherited=True)
+        first.parents = (second,)
 
-        self.applier.apply_deep(first)
+        self.applier.apply_deep(ontology, first)
 
-        self.assertEqual(first.fields, {"own": True, "inherited": True})
+        self.assertEqual({"own": True, "inherited": True}, first.fields)
         self.assertTrue(first.are_parents_applied)
 
     def test_second_application_does_not_copy_new_ancestor_fields(self):
-        parent = Entity("Parent", fields={"inherited": True})
-        child = Entity("Child", (parent,))
+        ontology = Ontology()
+        parent = ontology.clz("Parent", inherited=True)
+        child = ontology.inst("Child", parent)
 
-        self.applier.apply_deep(child)
+        self.applier.apply_deep(ontology, child)
         parent.fields["added_later"] = True
-        self.applier.apply_deep(child)
+        self.applier.apply_deep(ontology, child)
 
-        self.assertEqual(child.fields, {"inherited": True})
+        self.assertEqual({"inherited": True}, child.fields)
 
 
 if __name__ == "__main__":

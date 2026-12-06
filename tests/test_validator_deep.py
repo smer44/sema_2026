@@ -10,26 +10,61 @@ class ValidatorDeepTests(unittest.TestCase):
         self.ontology = Ontology()
         self.validator = Validator()
 
-    def test_matches_nested_content_and_checks_every_field(self):
-        blueprint = self.ontology.clz(
-            "MoveObject", subject=examples.agentive, object=examples.byComposition
+    def test_validate_instance_deep_by_fields_without_inheritence(self):
+        material = self.ontology.clz("Material", thingType="Material", action=False)
+        agentiveWorker = self.ontology.clz(
+            "AgentiveWorker",
+            composition=material,
+            agentive=True,
+            thingType="ByAgentiveness",
+            action=False,
         )
-        robot = self.ontology.inst("Worker", agentive=True, serial=17)
-        table = self.ontology.inst("Workbench", thingType="ByComposition")
-        instance = self.ontology.inst("PushTable", subject=robot, object=table)
+        compositeObject = self.ontology.clz("CompositeObject", thingType="ByComposition")
+        moveObjectAction = self.ontology.clz(
+            "MoveObject", subject=agentiveWorker, object=compositeObject, testAction=True
+        )
 
-        self.assertTrue(self.validator.instance_deep(self.ontology, blueprint, instance))
-        for fields, key, wrong_value in (
-            (robot.fields, "agentive", False),
-            (table.fields, "thingType", "ByAgentiveness"),
-        ):
-            with self.subTest(field=key):
-                original = fields[key]
-                fields[key] = wrong_value
-                self.assertFalse(
-                    self.validator.instance_deep(self.ontology, blueprint, instance)
-                )
-                fields[key] = original
+        organicMaterial = self.ontology.inst(
+            "OrganicMaterial", thingType="Material", action=False
+        )
+        worker = self.ontology.inst(
+            "Worker",
+            composition=organicMaterial,
+            agentive=True,
+            thingType="ByAgentiveness",
+            action=False,
+            serial=17,
+        )
+        workbench = self.ontology.inst("Workbench", thingType="ByComposition")
+        pushTableAction = self.ontology.inst(
+            "PushTable", subject=worker, object=workbench, testAction=True
+        )
+        self.assertTrue(self.validator.instance_deep(self.ontology, agentiveWorker, worker))
+        self.assertTrue(
+            self.validator.instance_deep(self.ontology, moveObjectAction, pushTableAction)
+        )
+
+        passiveWorker = self.ontology.inst(
+            "PassiveWorker", **(worker.fields | {"agentive": False})
+        )
+        pushTableWithPassiveWorker = self.ontology.inst(
+            "PushTableWithPassiveWorker", subject=passiveWorker, object=workbench, testAction=True
+        )
+        self.assertFalse(
+            self.validator.instance_deep(
+                self.ontology, moveObjectAction, pushTableWithPassiveWorker
+            )
+        )
+
+        misclassifiedWorkbench = self.ontology.inst(
+            "MisclassifiedWorkbench", thingType="ByAgentiveness"
+        )
+        pushMisclassifiedTable = self.ontology.inst(
+            "PushMisclassifiedTable", subject=worker, object=misclassifiedWorkbench, testAction=True
+        )
+        self.assertFalse(
+            self.validator.instance_deep(self.ontology, moveObjectAction, pushMisclassifiedTable)
+        )
 
     def test_missing_none_and_incompatible_values_fail_at_any_depth(self):
         blueprint = Entity("Requirement", fields={"amount": 0})
@@ -78,21 +113,47 @@ class ValidatorDeepTests(unittest.TestCase):
         )
 
     def test_resolves_references_to_instances_on_both_sides(self):
-        worker = self.ontology.inst("Worker", agentive=True)
         self.ontology.inst("RequiredWorker", agentive=True)
-        self.ontology.add(examples.table_object)
-        blueprint = Entity(
-            "ActionSpec",
-            fields={"subject": ":RequiredWorker", "object": examples.table_object},
+        requiredTable = self.ontology.inst("RequiredTable", thingType="ByComposition")
+        moveObjectAction = self.ontology.clz(
+            "MoveObject", subject=":RequiredWorker", object=requiredTable
         )
-        instance = Entity("ActionValue", fields={"subject": worker, "object": ":Table"})
 
-        self.assertTrue(self.validator.instance_deep(self.ontology, blueprint, instance))
+        worker = self.ontology.inst("Worker", agentive=True)
+        self.ontology.inst("Table", thingType="ByComposition")
+        pushTableAction = self.ontology.inst(
+            "PushTable", subject=worker, object=":Table"
+        )
+
+        self.assertTrue(
+            self.validator.instance_deep(self.ontology, moveObjectAction, pushTableAction)
+        )
         self.assertTrue(
             self.validator.instance_deep(self.ontology, ":RequiredWorker", ":Worker")
         )
-        worker.fields["agentive"] = False
-        self.assertFalse(self.validator.instance_deep(self.ontology, blueprint, instance))
+
+        workerWithoutAgentiveField = self.ontology.inst("WorkerWithoutAgentiveField")
+        pushTableWithUnspecifiedWorker = self.ontology.inst(
+            "PushTableWithUnspecifiedWorker", subject=workerWithoutAgentiveField, object=":Table"
+        )
+        self.assertFalse(
+            self.validator.instance_deep(
+                self.ontology, moveObjectAction, pushTableWithUnspecifiedWorker
+            )
+        )
+
+        self.ontology.inst("TableWithoutThingType")
+        pushUnclassifiedTable = self.ontology.inst(
+            "PushUnclassifiedTable", subject=worker, object=":TableWithoutThingType"
+        )
+        self.assertFalse(
+            self.validator.instance_deep(self.ontology, moveObjectAction, pushUnclassifiedTable)
+        )
+
+        self.ontology.inst("PassiveWorker", agentive=False)
+        self.assertFalse(
+            self.validator.instance_deep(self.ontology, ":RequiredWorker", ":PassiveWorker")
+        )
 
     def test_resolves_references_to_classes_on_both_sides(self):
         self.ontology.clz("WorkerClass", agentive=True)

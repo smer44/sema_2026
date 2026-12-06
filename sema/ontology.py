@@ -45,6 +45,11 @@ class Ontology:
     def field_values(self, entity):
         return list(entity.fields.values())
 
+    def field_values_entities(self, entity: Entity) -> list[Entity]:
+        return [value for value in entity.fields.values() if isinstance(value, Entity)]
+
+
+
 
     def check_entity(self, entity: Entity) -> None:
         """Raise TypeError unless the entity's parents are Entity objects."""
@@ -80,6 +85,35 @@ class Ontology:
         for entity in self.entities.values():
             print(entity)
         print("- - -")
+
+
+    def is_reference(self, value: object) -> bool:
+        return isinstance(value, str) and value.startswith(":")
+
+    def resolve_reference(self, value):
+        return self[value[1:]]
+
+    def resolve_references(self, entity: Entity) -> None:
+        """Replace this entity's ``:name`` parents and field values in place.
+
+        Raise KeyError for a missing name before updating the entity.
+        """
+        pas = self.parents(entity)
+        for pi in range(len(pas)):
+            parent = pas[pi]
+            if self.is_reference(parent):
+                pas[pi] = self.resolve_reference(parent)
+
+        fields = entity.fields.items()
+        for name, value in fields:
+            if self.is_reference(value):
+                entity.fields[name] = self.resolve_reference(value)
+
+    def resolve_references_all(self):
+        for entity in self.entities.values():
+            self.resolve_references(entity)
+
+
 
 #Ontology.used = Ontology()
 

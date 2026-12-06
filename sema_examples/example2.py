@@ -35,8 +35,8 @@ pa.apply_deep(robot_subject)
 pa.apply_deep(table_object)
 
 
-print(pp(action_blueprint))
-print(pp(robot_push_action))
+#print(pp(action_blueprint))
+#print(pp(robot_push_action))
 
 
 # Validate all required Action fields together.
@@ -45,9 +45,12 @@ print(pp(robot_push_action))
 
 
 # Resolve the subject blueprint "Agentive" from the ontology.
-assert validator.descendant_by_entity_name_deep(
+
+print(f"validator.descendant_by_entity_name_deep of  {action.fields["subject"]} , {robot_push_action.fields["subject"]}")
+result = validator.descendant_by_entity_name_deep(
     o, action.fields["subject"], robot_push_action.fields["subject"]
 )
+print(result)
 
 # A blueprint can also be supplied as an entity reference.
 assert validator.descendant_by_entity_name_deep(

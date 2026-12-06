@@ -52,27 +52,29 @@ class ValidatorShallowTests(unittest.TestCase):
         )
 
         # A child pair can fail even when its containing entity pair passes.
-        for name in ("subject", "action"):
-            with self.subTest(name=name):
-                self.assertIs(
-                    self.validator.validate_shallow(action.fields[name], fields[name]),
-                    False,
-                )
+        self.assertIs(
+            self.validator.validate_shallow(action.fields["subject"], fields["subject"]),
+            True,
+        )
+        self.assertIs(
+            self.validator.validate_shallow(action.fields["action"], fields["action"]),
+            False,
+        )
         self.assertIs(self.validator.validate_shallow(action, instance), True)
         self.assertIs(self.validator.validate_shallow(examples.root, instance), True)
 
     def test_entity_requires_constrained_fields_locally(self):
         action = examples.o["Action"]
-        push = examples.o["RobotPush"]
-        self.assertIs(self.validator.validate_shallow(action, push), False)
+        correctPush = examples.o["RobotPush"]
+        self.assertIs(self.validator.validate_shallow(action, correctPush), True)
 
-        instance = Entity(
+        wrongPush = Entity(
             "UnspecifiedPush",
             (examples.push,),
-            fields=dict(push.fields, action=None),
+            fields=dict(correctPush.fields, action=None),
             is_instance=True,
         )
-        self.assertIs(self.validator.validate_shallow(action, instance), False)
+        self.assertIs(self.validator.validate_shallow(action, wrongPush), False)
 
     def test_entity_names_do_not_affect_shallow_validation(self):
         blueprint = examples.o["Action"]
