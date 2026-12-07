@@ -45,4 +45,3 @@ pa.apply_deep(o,action)
 
 pa.apply_deep(o,robot_push_action)
 
-print(va.instance_deep(o,action,robot_push_action))

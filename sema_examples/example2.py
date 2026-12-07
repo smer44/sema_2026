@@ -7,16 +7,7 @@ from dataclasses import replace
 
 from sema import ParentApplier, ToStr_Pretty
 from sema.validator import Validator
-from sema_examples.naive_ontology_for_examples import (
-    action,
-    agentive,
-    byComposition,
-    o,
-    robot_push_action,
-    robot_subject,
-    table_object,
-    thing,
-)
+from sema_examples.naive_ontology_for_examples import *
 
 
 validator = Validator()
@@ -25,14 +16,14 @@ pa = ParentApplier()
 
 pp = ToStr_Pretty()
 
-thing_blueprint = replace(thing, fields=dict(thing.fields, composition=byComposition))
+thing_blueprint = replace(thing, fields=dict(thing.fields, composition=material))
 action_blueprint = replace(
     action, fields=dict(action.fields, subject=agentive, object=thing_blueprint)
 )
 
-pa.apply_deep(robot_push_action)
-pa.apply_deep(robot_subject)
-pa.apply_deep(table_object)
+pa.apply_deep(o,robot_push_action)
+pa.apply_deep(o,robot_subject)
+pa.apply_deep(o,table_object)
 
 
 #print(pp(action_blueprint))
@@ -45,12 +36,12 @@ pa.apply_deep(table_object)
 
 
 # Resolve the subject blueprint "Agentive" from the ontology.
-
+print( "va.instance_deep(o,action,robot_push_action) " ,  va.instance_deep(o,action,robot_push_action))
 print(f"validator.descendant_by_entity_name_deep of  {action.fields["subject"]} , {robot_push_action.fields["subject"]}")
 result = validator.descendant_by_entity_name_deep(
     o, action.fields["subject"], robot_push_action.fields["subject"]
 )
-print(result)
+print( "validator.descendant_by_entity_name_deep :" , result)
 
 # A blueprint can also be supplied as an entity reference.
 assert validator.descendant_by_entity_name_deep(
