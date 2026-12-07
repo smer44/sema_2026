@@ -65,6 +65,27 @@ def my_example():
     example_set = ("or", interval, narrower, value)
     print("Simplified alternatives", simplify_set(example_set))
 
+    print("Intersect N 1..5 and 2..3",  intersect_primitive_deep(interval, narrower))
+
+    big = (">" , 10)
+    small = ("<=" , 5)
+    big_or_small = ("or", big, small)
+    intever_value =  ("..N", 5, 7)
+
+    print("Intersect big or small and value: ", intersect_primitive_deep(big_or_small, intever_value))
+
+    # Inclusive bounds keep both endpoints. The N suffix restricts the result to integers.
+
+    intever_interval2 = ("..N", 7, 9)
+
+    print("Intersect intervals producing an integer 5..7 vs 7..9 : ", intersect_primitive_deep(intever_value, intever_interval2))
+
+    real_interval = ("<=", 7)
+    real_interval2 = (">=", 7)
+
+    print("Intersect real intervals producing one value : ",          intersect_primitive_deep(real_interval, real_interval2))
+
+
 
 if __name__ == "__main__":
     #generated_example()

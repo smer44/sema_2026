@@ -2,9 +2,11 @@ import unittest
 
 from sema.intersect_primitive import (
     EMPTY,
+    intersect_interval,
     intersect_primitive_deep,
     intersect_primitive_shallow,
     is_primitive_pair,
+    simplify_set,
 )
 from sema.recursive_functions import intersect_deep, is_subset_primitive
 
@@ -39,6 +41,51 @@ class IntersectPrimitiveTests(unittest.TestCase):
         self.assertEqual(intersect_primitive_deep(interval, 2), 2)
         self.assertEqual(intersect_primitive_deep(interval, 5), 5)
         self.assertEqual(intersect_primitive_deep(interval, 6), EMPTY)
+
+    def test_inclusive_real_intervals_preserve_endpoints(self):
+        upper = ("<=", 1.5)
+        lower = (">=", 1.5)
+        self.assertEqual(intersect_interval(upper, ("<=", 3)), upper)
+        self.assertEqual(intersect_interval(lower, (">=", 0)), lower)
+        self.assertEqual(intersect_interval(upper, ("<", 1.5)), ("<", 1.5))
+        self.assertEqual(intersect_interval(lower, (">", 1.5)), (">", 1.5))
+        self.assertEqual(intersect_interval(lower, upper), 1.5)
+        self.assertEqual(intersect_primitive_shallow(upper, 1.5), 1.5)
+        self.assertEqual(intersect_primitive_shallow(lower, 1.5), 1.5)
+
+    def test_inclusive_integer_intervals_round_fractional_bounds(self):
+        cases = (("<=N", 4, 5), (">=N", 5, 4))
+        for operator, inside, outside in cases:
+            with self.subTest(operator=operator):
+                interval = (operator, 4.5)
+                self.assertEqual(intersect_primitive_shallow(interval, inside), inside)
+                self.assertIs(intersect_primitive_shallow(interval, outside), EMPTY)
+                self.assertIs(intersect_primitive_shallow(interval, 4.5), EMPTY)
+        self.assertEqual(intersect_interval((">=N", 2), ("<=N", 4)), ("..N", 2, 4))
+        self.assertEqual(intersect_primitive_shallow(("<=N", 4), 4), 4)
+        self.assertEqual(intersect_primitive_shallow((">=N", 2), 2), 2)
+
+    def test_boolean_intersections_reject_concrete_non_boolean_operands(self):
+        for other in (0, 1.0, float("inf"), "true", ("<=", 3), ("..", 3, 2)):
+            with self.subTest(other=other):
+                with self.assertRaises(TypeError):
+                    intersect_primitive_shallow(True, other)
+                with self.assertRaises(TypeError):
+                    intersect_primitive_shallow(other, True)
+        with self.assertRaises(TypeError):
+            intersect_interval((">=N", 2), False)
+        with self.assertRaises(TypeError):
+            intersect_primitive_deep(("or", True), ("or", True, 1))
+        with self.assertRaises(TypeError):
+            intersect_deep(True, 1)
+
+    def test_boolean_intersections_preserve_boolean_and_special_values(self):
+        self.assertIs(intersect_primitive_deep(True, True), True)
+        self.assertIs(intersect_primitive_deep(True, False), EMPTY)
+        self.assertIs(intersect_primitive_deep(None, False), False)
+        self.assertIs(intersect_primitive_deep(True, EMPTY), EMPTY)
+        self.assertEqual(simplify_set(("or", True, 1)), ("or", True, 1))
+        self.assertFalse(is_subset_primitive(True, 1))
 
     def test_deep_rejects_unsupported_containers_even_in_unmatched_options(self):
         for invalid in ([], set(), {}):
